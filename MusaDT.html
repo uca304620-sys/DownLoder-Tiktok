@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Musa Downloader - TikWM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05070a;
+  --ink:#33ff66;
+  --dim:#1c9c3d;
+  --hi:#b6ffd0;
+  --red:#ff4d4d;
+  --b:1px solid var(--ink);
+  --mono:'Space Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{
+  font-family:var(--mono);color:var(--ink);
+  min-height:100vh;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));
+  overflow-x:hidden;font-size:14px;line-height:1.6;
+  text-shadow:0 0 6px rgba(51,255,102,.35);
+  position:relative;
+  background-color: var(--bg); 
+}
+
+/* VIDEO LATAR BELAKANG (LEBIH TAJAM) */
+.bg-video{
+  position:fixed; 
+  top: 50%; left: 50%;
+  width: 100vw; height: 100vh;
+  transform: translate(-50%, -50%) scale(1.4);
+  z-index:-2;
+  /* Blur dikurangi jadi 2px, brightness dinaikkan ke 0.45 */
+  filter:blur(2px) brightness(.45) saturate(1.2); 
+  pointer-events:none;
+  border: none;
+  overflow: hidden;
+}
+
+/* Overlay gelap tambahan agar teks tetap terbaca jelas */
+body::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background: radial-gradient(ellipse at center, transparent 10%, rgba(0,0,0,.85) 90%);
+}
+::selection{background:var(--ink);color:#000}
+.wrap{max-width:760px;margin:0 auto;position:relative;z-index:1}
+header{display:flex;justify-content:space-between;margin-bottom:26px;border:var(--b);background:rgba(0,0,0,.65);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700;font-size:16px}
+.brand::after{content:"_";animation:blink 1s steps(1) infinite}
+.logo{width:30px;height:30px;border:var(--b);display:grid;place-items:center}
+.logo svg{width:16px;height:16px;stroke:var(--ink)}
+.gear{border:0;border-left:var(--b);background:transparent;width:54px;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+.gear:hover,.gear:active{background:var(--ink);color:#000}.gear svg{width:20px;height:20px}
+h1{font-size:clamp(22px,6vw,34px);line-height:1.2;font-weight:700;margin-bottom:14px}
+h1::before{content:"$ ";color:var(--dim)}
+h1 mark{background:var(--ink);color:#000;padding:0 8px;text-shadow:none;display:inline-block}
+.sub{max-width:54ch;margin-bottom:22px;color:var(--hi)}
+.box{border:var(--b);background:rgba(0,0,0,.75);backdrop-filter:blur(6px)}
+.term{margin-bottom:22px}
+.term .bar-t{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:var(--b);color:var(--dim);font-size:12px}
+.term .dots i{display:inline-block;width:9px;height:9px;border:var(--b);margin-right:5px}
+.term pre{padding:12px 14px;font:13px/1.7 var(--mono);white-space:pre-wrap;color:var(--hi)}
+.term pre b{color:var(--ink)}
+.term pre span{animation:blink 1s steps(1) infinite}
+.search{padding:12px;display:flex;gap:12px;flex-wrap:wrap}
+.search input{flex:1 1 220px;min-width:0;border:var(--b);background:rgba(0,0,0,.5);font:700 15px var(--mono);padding:13px;outline:none;border-radius:0;color:var(--hi);caret-color:var(--ink)}
+.search input::placeholder{color:var(--dim);font-weight:400}
+.search input:focus{box-shadow:0 0 0 1px var(--ink),0 0 14px rgba(51,255,102,.4)}
+.btn{font:700 14px var(--mono);color:var(--ink);background:transparent;border:var(--b);border-radius:0;cursor:pointer;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.btn:hover,.btn.busy{background:var(--ink);color:#000;text-shadow:none}
+.btn:active{opacity:.8}
+.btn:disabled{color:var(--dim);border-color:var(--dim);background:transparent;cursor:progress}
+.btn.go{justify-content:center;background:var(--ink);color:#000;text-shadow:none}
+.btn.go:hover{background:var(--hi)}
+.btn.pink,.btn.white{border-style:dashed}
+.btn svg{width:18px;height:18px;flex:none}
+.btn .lbl{display:flex;align-items:center;gap:10px}
+.btn .lbl::before{content:">";color:inherit}
+.size{background:var(--ink);color:#000;padding:1px 8px;font-size:12px;white-space:nowrap;text-shadow:none}
+.btn:hover .size,.btn.busy .size{background:#000;color:var(--ink)}
+.tools{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.chip{font:700 12px var(--mono);background:transparent;color:var(--ink);border:var(--b);padding:5px 12px;cursor:pointer;border-radius:0}
+.chip:hover{background:var(--ink);color:#000}
+.status{margin-top:20px}
+.err{padding:14px;border-color:var(--red);color:var(--red);font-weight:700;text-shadow:none}
+.err b{font-weight:700;display:block;margin-bottom:4px}
+.err b::before{content:"ERROR: "}
+.loading{padding:16px;font-weight:700;display:flex;align-items:center;gap:14px}
+.bar{flex:1;height:14px;border:var(--b);position:relative;overflow:hidden}
+.bar::after{content:"";position:absolute;inset:0;width:35%;background:var(--ink);animation:slide 1s linear infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@keyframes blink{50%{opacity:0}}
+.result{margin-top:24px}
+.preview{display:grid;grid-template-columns:minmax(0,230px) 1fr}
+.media{background:#000;aspect-ratio:9/16;max-height:430px;width:100%;border-right:var(--b)}
+.media video,.media img{width:100%;height:100%;object-fit:cover;display:block}
+.info{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.author{display:flex;align-items:center;gap:12px}
+.avatar{width:44px;height:44px;object-fit:cover;background:#000;border:var(--b);flex:none}
+.author b{display:block;font-weight:700;font-size:16px;word-break:break-word}
+.author small{font-size:12px;color:var(--dim)}
+.title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;border-left:3px solid var(--ink);padding-left:10px;color:var(--hi)}
+.meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));border:var(--b)}
+.stat{padding:6px 10px;border-right:var(--b)}.stat:last-child{border-right:0}
+.stat b{display:block;font-weight:700;font-size:16px}.stat small{font-size:11px;color:var(--dim)}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.raw{margin-top:18px}
+.raw summary{cursor:pointer;padding:10px 14px;font-weight:700;list-style:none;display:flex;justify-content:space-between;border-bottom:var(--b)}
+.raw:not([open]) summary{border-bottom:0}
+.raw summary::-webkit-details-marker{display:none}
+.raw pre{padding:14px;max-height:340px;overflow:auto;font:12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--hi)}
+.empty{font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal.open{display:flex}
+.modal .box{width:100%;max-width:480px;padding:18px;box-shadow:0 0 24px rgba(51,255,102,.25)}
+.modal h3{font-weight:700;font-size:17px;margin-bottom:6px}
+.modal p{margin-bottom:10px;color:var(--hi)}
+.modal code{color:var(--ink)}
+.modal input{width:100%;border:var(--b);background:rgba(0,0,0,.5);color:var(--hi);font:700 13px var(--mono);padding:11px;outline:none;margin-bottom:14px;border-radius:0}
+.modal input:focus{box-shadow:0 0 0 1px var(--ink)}
+.modal .row{display:flex;gap:12px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#000;color:var(--ink);border:var(--b);padding:10px 16px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:90vw;text-align:center}
+.toast::before{content:"[ok] ";color:var(--dim)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+footer{margin-top:34px;font-size:12px;color:var(--dim);border-top:var(--b);padding-top:12px}
+footer::before{content:"# "}
+@media(max-width:560px){.preview{grid-template-columns:1fr}.media{aspect-ratio:9/12;max-height:360px;border-right:0;border-bottom:var(--b)}.search .btn.go{width:100%}}
+:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+</style>
+</head>
+<body>
+  
+<!-- LATAR BELAKANG GOOGLE DRIVE (IFRAME) -->
+<iframe id="bgVideo" class="bg-video"
+  src="https://drive.google.com/file/d/1PJKpvhIC5FwxvfTOwKgmh-kbVAWHXZNG/preview"
+  frameborder="0"
+  allow="autoplay; encrypted-media"
+  allowfullscreen>
+</iframe>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></div>Musa Downloader</div>
+    <button class="gear" id="openSettings" aria-label="Pengaturan API"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </header>
+
+  <h1>Unduh video TikTok <mark>tanpa watermark</mark></h1>
+  <p class="sub">Tempel tautan, lihat ukuran file, lalu simpan video atau musik.</p>
+
+  <div class="box term">
+    <div class="bar-t"><span class="dots"><i></i><i></i><i></i></span>musa@downloader:~</div>
+<pre><b>$</b> musa --source tiktok --api tikwm
+<b>></b> tempel tautan, ambil video, musik
+<b>></b> siap<span>_</span></pre>
+  </div>
+
+  <div class="box search">
+    <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://vt.tiktok.com/ZSsn4wGDK/" aria-label="Tautan video">
+    <button class="btn go" id="go">AMBIL</button>
+  </div>
+  <div class="tools">
+    <button class="chip" id="paste">Tempel dari clipboard</button>
+    <button class="chip" id="example">Pakai contoh</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="out"></div>
+
+  <footer>Gunakan hanya untuk konten milik sendiri atau yang diizinkan pemiliknya.</footer>
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3>Endpoint API</h3>
+    <p>Default: <code>https://tikwm.com/api/?url={url}</code></p>
+    <input id="endpoint" spellcheck="false" aria-label="Endpoint API">
+    <div class="row"><button class="btn white" id="resetEp">Reset</button><button class="btn" id="saveEp">Simpan</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_ENDPOINT = 'https://tikwm.com/api/?url={url}';
+const LOGO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#000"/><path d="M32 12v26M20 28l12 12 12-12M14 52h36" fill="none" stroke="#33ff66" stroke-width="7" stroke-linecap="square"/></svg>');
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let endpoint = store.get('musa_tikwm_endpoint', DEFAULT_ENDPOINT);
+
+function buildUrl(link){ return endpoint.replace('{url}', encodeURIComponent(link)); }
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => {
+  n = Number(n); if (!isFinite(n)) return null;
+  if (n >= 1e9) return (n/1e9).toFixed(1).replace('.0','') + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1).replace('.0','') + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1).replace('.0','') + 'K';
+  return String(n);
+};
+function bytes(n){
+  if (!isFinite(n) || n < 0) return '?';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 ** 2) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1024 ** 3) return (n / 1024 ** 2).toFixed(2) + ' MB';
+  return (n / 1024 ** 3).toFixed(2) + ' GB';
+}
+
+/* --- Parser (Mendukung HD & SD) --- */
+function parse(json){
+  const d = json?.data ?? json;
+  if (!d) return null;
+  
+  const stats = [
+    ['Tayangan', fmt(d.play_count)],
+    ['Suka', fmt(d.digg_count)],
+    ['Komentar', fmt(d.comment_count)],
+    ['Bagikan', fmt(d.share_count)],
+  ].filter(s => s[1] != null);
+  
+  const fixUrl = (u) => {
+    if (!u) return null;
+    if (u.startsWith('http')) return u;
+    return 'https://www.tikwm.com' + (u.startsWith('/') ? '' : '/') + u;
+  };
+
+  const hdUrl = fixUrl(d.hdplay || d.play); 
+  const sdUrl = (d.hdplay && d.play && d.hdplay !== d.play) ? fixUrl(d.play) : null; 
+  const audioUrl = fixUrl(d.music || d.music_info?.play);
+
+  return {
+    title: d.title || 'Tanpa judul',
+    author: d.author?.nickname || 'TikTok',
+    handle: d.author?.unique_id || null,
+    avatar: fixUrl(d.author?.avatar),
+    cover: fixUrl(d.cover),
+    videoHd: hdUrl,
+    videoSd: sdUrl,
+    audioUrl: audioUrl,
+    stats,
+    sizeHd: d.hd_size || d.size || null
+  };
+}
+
+/* --- Fungsi Unduh --- */
+async function download(url, name, btn){
+  if (!url) return toast('URL tidak tersedia');
+  const sizeEl = btn && btn.querySelector('.size');
+  const old = sizeEl ? sizeEl.textContent : '';
+  if (btn) btn.classList.add('busy');
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +r.headers.get('content-length') || 0;
+    let blob;
+    if (r.body && total){
+      const reader = r.body.getReader(); const chunks = []; let got = 0;
+      for (;;){
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); got += value.length;
+        if (sizeEl) sizeEl.textContent = Math.round(got / total * 100) + '%';
+      }
+      blob = new Blob(chunks);
+    } else blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Tersimpan: ' + name);
+  } catch {
+    if (sizeEl) sizeEl.textContent = old;
+    window.open(url, '_blank', 'noopener');
+    toast('Buka di tab baru. Tahan & Simpan.');
+  } finally {
+    if (btn) btn.classList.remove('busy');
+  }
+}
+
+const ico = {
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'
+};
+
+/* --- Render UI --- */
+function render(d, json){
+  const previewSrc = d.videoHd || d.videoSd;
+  const media = previewSrc
+    ? `<video src="${esc(previewSrc)}" poster="${esc(d.cover || '')}" controls playsinline preload="metadata"></video>`
+    : d.cover ? `<img src="${esc(d.cover)}" alt="Sampul">` : '';
+
+  const szHd = d.sizeHd ? bytes(d.sizeHd) : '?';
+  const szSd = '?';
+  const szAudio = '?';
+
+  $('#out').innerHTML = `
+  <article class="box result">
+    <div class="preview">
+      <div class="media">${media}</div>
+      <div class="info">
+        <div class="author">
+          <img class="avatar" src="${esc(d.avatar || LOGO)}" alt="" onerror="this.onerror=null;this.src=LOGO">
+          <div><b>${esc(d.author)}</b>${d.handle ? `<small>@${esc(String(d.handle).toLowerCase())}</small>` : ''}</div>
+        </div>
+        <p class="title">${esc(d.title)}</p>
+        ${d.stats.length ? `<div class="stats">${d.stats.map(s => `<div class="stat"><b>${s[1]}</b><small>${s[0]}</small></div>`).join('')}</div>` : ''}
+        <div class="actions">
+          ${d.videoHd ? `<button class="btn" data-dl="hd"><span class="lbl">${ico.dl} Video HD</span><span class="size">${szHd}</span></button>` : ''}
+          ${d.videoSd ? `<button class="btn white" data-dl="sd"><span class="lbl">${ico.dl} Video SD</span><span class="size">${szSd}</span></button>` : ''}
+          ${d.audioUrl ? `<button class="btn pink" data-dl="audio"><span class="lbl">${ico.music} Musik MP3</span><span class="size">${szAudio}</span></button>` : ''}
+        </div>
+      </div>
+    </div>
+  </article>
+  <details class="raw"><summary>Respons mentah <span>+</span></summary><pre>${esc(JSON.stringify(json, null, 2))}</pre></details>`;
+
+  document.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => {
+    if (b.dataset.dl === 'hd') download(d.videoHd, 'musa-video-hd.mp4', b);
+    if (b.dataset.dl === 'sd') download(d.videoSd, 'musa-video-sd.mp4', b);
+    if (b.dataset.dl === 'audio') download(d.audioUrl, 'musa-audio.mp3', b);
+  });
+}
+
+function showErr(t, m){
+  $('#status').innerHTML = `<div class="box err"><b>${esc(t)}</b>${esc(m)}</div>`;
+}
+
+async function fetchInfo(link){
+  link = link.trim();
+  if (!/^https?:\/\//i.test(link)) return toast('Tempel tautan TikTok yang valid');
+  const go = $('#go'); go.disabled = true; $('#out').innerHTML = '';
+  $('#status').innerHTML = '<div class="box loading">Mengambil data<div class="bar"></div></div>';
+  try {
+    const r = await fetch(buildUrl(link));
+    const json = await r.json();
+    if (json.code !== 0) throw new Error(json.msg || 'API gagal');
+    const d = parse(json);
+    if (!d || (!d.videoHd && !d.audioUrl)) throw new Error('Tidak ada media di respons');
+    $('#status').innerHTML = '';
+    render(d, json);
+  } catch (e) {
+    showErr('Gagal', e.message || String(e));
+  } finally {
+    go.disabled = false;
+  }
+}
+
+$('#go').onclick = () => fetchInfo($('#url').value);
+$('#url').onkeydown = e => { if (e.key === 'Enter') fetchInfo(e.target.value); };
+$('#paste').onclick = async () => {
+  try { $('#url').value = await navigator.clipboard.readText(); }
+  catch { toast('Izin clipboard ditolak'); }
+};
+$('#example').onclick = () => { $('#url').value = 'https://vt.tiktok.com/ZSsn4wGDK/'; };
+$('#openSettings').onclick = () => {
+  $('#endpoint').value = endpoint;
+  $('#modal').classList.add('open');
+};
+$('#saveEp').onclick = () => {
+  endpoint = $('#endpoint').value.trim() || DEFAULT_ENDPOINT;
+  store.set('musa_tikwm_endpoint', endpoint);
+  $('#modal').classList.remove('open'); toast('Tersimpan');
+};
+$('#resetEp').onclick = () => {
+  endpoint = DEFAULT_ENDPOINT;
+  store.set('musa_tikwm_endpoint', endpoint);
+  $('#endpoint').value = endpoint; toast('Direset');
+};
+$('#modal').onclick = e => { if (e.target.id === 'modal') e.target.classList.remove('open'); };
+</script>
+</body>
+</html>
